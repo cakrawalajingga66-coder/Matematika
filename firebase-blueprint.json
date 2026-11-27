@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registered teacher administrator authorized to access answer keys and full exam monitoring.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["TEACHER_ADMIN"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "ExamSettings": {
+      "title": "ExamSettings",
+      "description": "Global exam configuration managed by the teacher.",
+      "type": "object",
+      "properties": {
+        "examEnabled": {
+          "type": "boolean"
+        },
+        "durationMinutes": {
+          "type": "integer"
+        },
+        "scheduledStartAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "maxViolations": {
+          "type": "integer"
+        },
+        "violationPolicy": {
+          "type": "string",
+          "enum": ["LOG_ONLY", "WARN", "AUTO_SUBMIT"]
+        },
+        "shuffleQuestions": {
+          "type": "boolean"
+        },
+        "shuffleOptions": {
+          "type": "boolean"
+        },
+        "showScoreToStudent": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "examEnabled",
+        "durationMinutes",
+        "maxViolations",
+        "violationPolicy",
+        "shuffleQuestions",
+        "shuffleOptions",
+        "showScoreToStudent",
+        "updatedAt"
+      ]
+    },
+    "StudentRecord": {
+      "title": "StudentRecord",
+      "description": "Exam participant record for XI01 through XI33.",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^XI(0[1-9]|[12][0-9]|3[0-3])$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "className": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "TIME_UP", "LOCKED_VIOLATION"]
+        },
+        "startedAtMs": {
+          "type": "integer"
+        },
+        "serverEndAtMs": {
+          "type": "integer"
+        },
+        "finishedAtMs": {
+          "type": "integer"
+        },
+        "durationSeconds": {
+          "type": "integer"
+        },
+        "score": {
+          "type": "number"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "wrongCount": {
+          "type": "integer"
+        },
+        "unansweredCount": {
+          "type": "integer"
+        },
+        "violationCount": {
+          "type": "integer"
+        },
+        "answersCount": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "username",
+        "name",
+        "className",
+        "status",
+        "violationCount",
+        "answersCount",
+        "updatedAt"
+      ]
+    },
+    "AnswerKey": {
+      "title": "AnswerKey",
+      "description": "Protected answer key and explanation from PDF pages 5-11. Strictly teacher-only.",
+      "type": "object",
+      "properties": {
+        "questionNumber": {
+          "type": "integer"
+        },
+        "correctOption": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "E"]
+        },
+        "topic": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["questionNumber", "correctOption", "topic", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and administrative audit trail.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actor": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["TEACHER", "STUDENT", "SYSTEM"]
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "target": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "actor", "role", "action", "target", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Teacher administrator registry"
+    },
+    "/exam_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ExamSettings" },
+      "description": "Exam configuration document (config)"
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentRecord" },
+      "description": "Participant exam status, timing, violations, and scores for XI01-XI33"
+    },
+    "/answer_keys/{questionId}": {
+      "schema": { "$ref": "#/entities/AnswerKey" },
+      "description": "Protected answer keys readable and writable only by verified teacher admin"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only audit log entries for exam monitoring and security events"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Simulasi Ujian Matematika XI",
+  "description": "Aplikasi simulasi Penilaian Sumatif Akhir Semester Ganjil Matematika Kelas XI dengan sistem CBT, timer server 60 menit, satu kali login, perlindungan anti-kecurangan, dan dashboard pemantauan guru.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

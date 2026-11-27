@@ -1,0 +1,180 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'yunyta.kartika50@guru.sma.belajar.id';
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail() || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStudentId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 16 && id.matches('^XI(0[1-9]|[12][0-9]|3[0-3])$');
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.uid is string && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.email is string && data.email.size() > 3 && data.email.size() <= 180 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        data.role == 'TEACHER_ADMIN' &&
+        data.createdAt == request.time;
+    }
+
+    function isValidExamSettings(data) {
+      return data.keys().hasAll([
+          'examEnabled', 'durationMinutes', 'maxViolations',
+          'violationPolicy', 'shuffleQuestions', 'shuffleOptions',
+          'showScoreToStudent', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'examEnabled', 'durationMinutes', 'scheduledStartAt', 'maxViolations',
+          'violationPolicy', 'shuffleQuestions', 'shuffleOptions',
+          'showScoreToStudent', 'updatedAt'
+        ]) &&
+        data.examEnabled is bool &&
+        data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 240 &&
+        (!('scheduledStartAt' in data) || data.scheduledStartAt == null || (data.scheduledStartAt is string && data.scheduledStartAt.size() <= 64)) &&
+        data.maxViolations is int && data.maxViolations >= 1 && data.maxViolations <= 20 &&
+        data.violationPolicy in ['LOG_ONLY', 'WARN', 'AUTO_SUBMIT'] &&
+        data.shuffleQuestions is bool &&
+        data.shuffleOptions is bool &&
+        data.showScoreToStudent is bool &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidStudentRecord(data) {
+      return data.keys().hasAll([
+          'username', 'name', 'className', 'status',
+          'violationCount', 'answersCount', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'username', 'name', 'className', 'status',
+          'startedAtMs', 'serverEndAtMs', 'finishedAtMs', 'durationSeconds',
+          'score', 'correctCount', 'wrongCount', 'unansweredCount',
+          'violationCount', 'answersCount', 'updatedAt'
+        ]) &&
+        isValidStudentId(data.username) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.className is string && data.className.size() >= 1 && data.className.size() <= 40 &&
+        data.status in ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED', 'TIME_UP', 'LOCKED_VIOLATION'] &&
+        (!('startedAtMs' in data) || data.startedAtMs == null || data.startedAtMs is int) &&
+        (!('serverEndAtMs' in data) || data.serverEndAtMs == null || data.serverEndAtMs is int) &&
+        (!('finishedAtMs' in data) || data.finishedAtMs == null || data.finishedAtMs is int) &&
+        (!('durationSeconds' in data) || data.durationSeconds == null || (data.durationSeconds is int && data.durationSeconds >= 0)) &&
+        (!('score' in data) || data.score == null || (data.score is number && data.score >= 0 && data.score <= 100)) &&
+        (!('correctCount' in data) || data.correctCount == null || (data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 30)) &&
+        (!('wrongCount' in data) || data.wrongCount == null || (data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= 30)) &&
+        (!('unansweredCount' in data) || data.unansweredCount == null || (data.unansweredCount is int && data.unansweredCount >= 0 && data.unansweredCount <= 30)) &&
+        data.violationCount is int && data.violationCount >= 0 && data.violationCount <= 1000 &&
+        data.answersCount is int && data.answersCount >= 0 && data.answersCount <= 30 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAnswerKey(data) {
+      return data.keys().hasAll(['questionNumber', 'correctOption', 'topic', 'updatedAt']) &&
+        data.keys().hasOnly(['questionNumber', 'correctOption', 'topic', 'updatedAt']) &&
+        data.questionNumber is int && data.questionNumber >= 1 && data.questionNumber <= 30 &&
+        data.correctOption in ['A', 'B', 'C', 'D', 'E'] &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 120 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actor', 'role', 'action', 'target', 'detail', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'actor', 'role', 'action', 'target', 'detail', 'createdAt']) &&
+        isValidId(data.id) &&
+        data.actor is string && data.actor.size() >= 1 && data.actor.size() <= 120 &&
+        data.role in ['TEACHER', 'STUDENT', 'SYSTEM'] &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.target is string && data.target.size() >= 1 && data.target.size() <= 80 &&
+        data.detail is string && data.detail.size() <= 500 &&
+        data.createdAt == request.time;
+    }
+
+    // Teacher Administrator Registry
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && adminId == request.auth.uid;
+      allow list: if false;
+      allow create: if isVerifiedAdminEmail() && isValidId(adminId) && adminId == request.auth.uid && isValidAdminUser(incoming());
+      allow update, delete: if false;
+    }
+
+    // Exam Configuration
+    match /exam_settings/{settingId} {
+      allow get: if isVerifiedUser() && isValidId(settingId) && settingId == 'config';
+      allow list: if isVerifiedAdminEmail();
+      allow create: if isAdmin() && isValidId(settingId) && settingId == 'config' && isValidExamSettings(incoming());
+      allow update: if isAdmin() && isValidId(settingId) && settingId == 'config' && isValidExamSettings(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'examEnabled', 'durationMinutes', 'scheduledStartAt', 'maxViolations',
+          'violationPolicy', 'shuffleQuestions', 'shuffleOptions',
+          'showScoreToStudent', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 33 Student Records (XI01-XI33) - strictly teacher-managed in Firestore
+    match /students/{studentId} {
+      allow get: if isAdmin() && isValidStudentId(studentId);
+      allow list: if isVerifiedAdminEmail();
+      allow create: if isAdmin() && isValidStudentId(studentId) && isValidStudentRecord(incoming()) && incoming().username == studentId;
+      allow update: if isAdmin() && isValidStudentId(studentId) && isValidStudentRecord(incoming()) &&
+        incoming().username == existing().username &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'className', 'status',
+          'startedAtMs', 'serverEndAtMs', 'finishedAtMs', 'durationSeconds',
+          'score', 'correctCount', 'wrongCount', 'unansweredCount',
+          'violationCount', 'answersCount', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Answer Keys (PDF Pages 5-11) - Strictly Teacher Admin Only
+    match /answer_keys/{questionId} {
+      allow get: if isAdmin() && isValidId(questionId);
+      allow list: if isVerifiedAdminEmail();
+      allow create: if isAdmin() && isValidId(questionId) && isValidAnswerKey(incoming());
+      allow update: if isAdmin() && isValidId(questionId) && isValidAnswerKey(incoming()) &&
+        incoming().questionNumber == existing().questionNumber &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['correctOption', 'topic', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Immutable Audit Logs
+    match /audit_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isVerifiedAdminEmail();
+      allow create: if isAdmin() && isValidId(logId) && isValidAuditLog(incoming()) && incoming().id == logId;
+      allow update, delete: if false;
+    }
+  }
+}

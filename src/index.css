@@ -1,0 +1,49 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@layer base {
+  :root {
+    --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+    --font-sans: "DM Sans", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    color: #0f172a;
+    background-color: #f8fafc;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Anti-cheat protection during active exam */
+.exam-protected-area {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Prevent printing during active student exam */
+@media print {
+  body.exam-no-print * {
+    display: none !important;
+  }
+  body.exam-no-print::after {
+    content: "Pencetakan halaman ujian dinonaktifkan selama sesi ujian berlangsung.";
+    display: block;
+    padding: 2rem;
+    font-size: 16px;
+    font-weight: 600;
+    color: #0f172a;
+  }
+}
